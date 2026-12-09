@@ -7,6 +7,7 @@ import logging
 from pydantic import BaseModel, Field
 
 from revisor_notas_mcp.llm.checagem_semantica import checar
+from revisor_notas_mcp.llm.fila_gpu import mensagem_llm_indisponivel
 from revisor_notas_mcp.llm.qwen_client import EndpointNaoLocal, QwenClient
 from revisor_notas_mcp.parser.soap import SECOES, letra_do_marcador, parse
 from revisor_notas_mcp.rules.checklist import Problema, validar
@@ -140,7 +141,7 @@ async def _problemas(
             qwen_endpoint, qwen_model, timeout_segundos=timeout_segundos
         ) as cliente:
             if not await cliente.esta_vivo():
-                return encontrados, False, "LLM local não respondeu"
+                return encontrados, False, mensagem_llm_indisponivel()
             semanticos, motivo = await checar(cliente, nota)
     except EndpointNaoLocal:
         # Configuração perigosa: não é para degradar em silêncio.

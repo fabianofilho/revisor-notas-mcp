@@ -16,6 +16,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from revisor_notas_mcp.llm.fila_gpu import mensagem_llm_indisponivel
+
 logger = logging.getLogger(__name__)
 
 _JSON_NA_RESPOSTA = re.compile(r"\{.*\}", re.DOTALL)
@@ -101,6 +103,8 @@ class QwenClient:
             )
             resposta.raise_for_status()
             conteudo = str(resposta.json()["choices"][0]["message"]["content"])
+        except (httpx.ConnectError, httpx.ConnectTimeout) as erro:
+            raise LLMIndisponivel(mensagem_llm_indisponivel()) from erro
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as erro:
             # Sem o texto da nota na mensagem de erro.
             raise LLMIndisponivel(f"LLM local falhou: {type(erro).__name__}") from erro
