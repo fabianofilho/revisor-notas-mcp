@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto
 segue [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Removido
+
+- A checagem semântica por LLM (coerência entre queixa, exame e conduta, e sinais de alarme
+  não investigados), o comando `revisor-cli llm`, a opção `--sem-llm` e as variáveis
+  `QWEN_*`. O projeto passa a conferir só o preenchimento: analisar a nota do paciente e
+  apontar problema clínico pode ser dispositivo médico pelo guia da Anvisa de 24/12/2026,
+  inclusive em código aberto e gratuito.
+
 ## [0.1.0] - 2026-09-24
 
 Primeira versão pública. Distribuição por clone + `uv` (sem pacote no PyPI).

@@ -1,8 +1,7 @@
 """Regras determinísticas sobre a nota SOAP.
 
 Cada regra é uma função pura de ``NotaSoap`` para ``list[Problema]``, testável
-isoladamente. Elas rodam sem LLM nenhum, se o modelo local estiver fora do ar, a
-validação por regras continua valendo.
+isoladamente, sem LLM. Conferem preenchimento, nunca a decisão clínica.
 
 As regras seguem o template fixo da skill /clude.
 """
@@ -36,7 +35,6 @@ class Problema(BaseModel):
     severidade: Severidade
     descricao: str
     sugestao: str | None = None
-    origem: Literal["regra", "semantica"] = "regra"
 
 
 def regra_cabecalho(nota: NotaSoap) -> list[Problema]:

@@ -1,4 +1,4 @@
-.PHONY: install test lint format typecheck check llm serve clean
+.PHONY: install test lint format typecheck check serve clean
 
 install:
 	uv sync
@@ -17,9 +17,6 @@ typecheck:
 	uv run mypy
 
 check: lint typecheck test
-
-llm:
-	uv run revisor-cli llm
 
 serve:
 	uv run revisor-notas-mcp

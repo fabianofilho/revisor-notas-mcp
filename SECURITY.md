@@ -22,11 +22,7 @@ Conta como vulnerabilidade, entre outros:
 - texto da nota gravado em disco, em cache ou em log;
 - dependência com vulnerabilidade conhecida que seja alcançável pelo código.
 
-Fora do escopo:
-
-- qualidade clínica das sugestões do LLM (falso positivo ou falso negativo): é limitação
-  documentada, não falha de segurança;
-- a segurança do próprio LLM local e do cliente MCP, que são de terceiros.
+Fora do escopo: a segurança do cliente MCP, que é de terceiros.
 
 ## Versões suportadas
 

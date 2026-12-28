@@ -1,17 +1,15 @@
 [project]
 name = "revisor-notas-mcp"
 version = "0.1.0"
-description = "Servidor MCP que valida notas clínicas SOAP (#TELEMEDICINA#) inteiramente local e offline"
+description = "Servidor MCP que confere o preenchimento de notas SOAP (#TELEMEDICINA#), sem IA, local e offline"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "mcp>=2.2,<3",
-    "httpx>=0.28",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
-    "jinja2>=3.1",
     "python-dotenv>=1.0",
     "typer>=0.15",
 ]
@@ -21,7 +19,7 @@ revisor-notas-mcp = "revisor_notas_mcp.mcp_server.server:main"
 revisor-cli = "revisor_notas_mcp.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "respx>=0.22", "ruff>=0.8", "mypy>=1.13"]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8", "mypy>=1.13"]
 
 [build-system]
 requires = ["hatchling>=1.27"]

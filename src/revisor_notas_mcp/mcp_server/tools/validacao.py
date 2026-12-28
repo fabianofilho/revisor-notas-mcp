@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-import logging
-
 from pydantic import BaseModel, Field
 
-from revisor_notas_mcp.llm.checagem_semantica import checar
-from revisor_notas_mcp.llm.fila_gpu import mensagem_llm_indisponivel
-from revisor_notas_mcp.llm.qwen_client import EndpointNaoLocal, QwenClient
 from revisor_notas_mcp.parser.soap import SECOES, letra_do_marcador, parse
 from revisor_notas_mcp.rules.checklist import Problema, validar
 
-logger = logging.getLogger(__name__)
+AVISO = (
+    "Confere só o preenchimento do template. Não avalia o diagnóstico nem a conduta: isso é "
+    "de quem assina a nota."
+)
 
 
 class RespostaValidacao(BaseModel):
@@ -21,14 +19,7 @@ class RespostaValidacao(BaseModel):
     total_erros: int
     total_avisos: int
     problemas: list[Problema]
-    checagem_semantica_feita: bool = Field(
-        description=(
-            "False quando a semântica não rodou (motivo em motivo_semantica_pulada); "
-            "as regras valeram assim mesmo"
-        )
-    )
-    motivo_semantica_pulada: str | None = None
-    aviso: str | None = None
+    aviso: str = AVISO
 
 
 class RespostaCorrecoes(BaseModel):
@@ -36,29 +27,10 @@ class RespostaCorrecoes(BaseModel):
 
     nota_anotada: str
     total_anotacoes: int = Field(description="Número de problemas; cada um aparece uma vez")
-    checagem_semantica_feita: bool
-    motivo_semantica_pulada: str | None = None
-    aviso: str | None = None
-
-
-AVISO_SEMANTICA = (
-    "As checagens de coerência e de sinais de alarme são feitas por um LLM local e são "
-    "probabilísticas: leia como sugestão de revisão, não como veredito clínico."
-)
-AVISO_SEM_LLM = (
-    "A checagem semântica não rodou ({motivo}), então só as regras determinísticas "
-    "valeram. Coerência e sinais de alarme não foram checados."
-)
+    aviso: str = AVISO
 
 
 NOTA_VAZIA = Problema(secao="nota", severidade="erro", descricao="Nota vazia.")
-
-
-def _aviso(semantica_feita: bool, motivo: str | None) -> str:
-    """O aviso diz o motivo real, em vez de culpar sempre o LLM."""
-    if semantica_feita:
-        return AVISO_SEMANTICA
-    return AVISO_SEM_LLM.format(motivo=motivo or "motivo não informado")
 
 
 def _letras(secao: str) -> list[str]:
@@ -83,7 +55,7 @@ def anotar(texto_nota: str, problemas: list[Problema]) -> str:
 
     O problema vai para o fim da primeira seção que ele cita e que existe na nota
     (mesmo critério de marcador do parser). O que não tem seção na nota (seção
-    ausente, problema do documento, seção que o LLM devolveu fora do padrão) vai
+    ausente, problema do documento) vai
     para o bloco <<PROBLEMAS NO DOCUMENTO>> no topo, para nada se perder.
     """
     linhas = texto_nota.splitlines()
@@ -121,106 +93,23 @@ def anotar(texto_nota: str, problemas: list[Problema]) -> str:
     return "\n".join(saida)
 
 
-async def _problemas(
-    texto_nota: str,
-    *,
-    qwen_endpoint: str,
-    qwen_model: str,
-    timeout_segundos: float,
-    usar_llm: bool,
-) -> tuple[list[Problema], bool, str | None]:
-    """Regras sempre; semântica quando o LLM local estiver disponível."""
-    nota = parse(texto_nota)
-    encontrados = validar(nota)
-
-    if not usar_llm:
-        return encontrados, False, "checagem semântica desligada nesta chamada"
-
-    try:
-        async with QwenClient(
-            qwen_endpoint, qwen_model, timeout_segundos=timeout_segundos
-        ) as cliente:
-            if not await cliente.esta_vivo():
-                return encontrados, False, mensagem_llm_indisponivel()
-            semanticos, motivo = await checar(cliente, nota)
-    except EndpointNaoLocal:
-        # Configuração perigosa: não é para degradar em silêncio.
-        raise
-    except Exception as erro:  # noqa: BLE001 - nenhuma falha pode derrubar a validação
-        logger.warning("checagem semântica falhou: %s", type(erro).__name__)
-        return encontrados, False, f"checagem semântica falhou: {type(erro).__name__}"
-
-    if motivo is not None:
-        return encontrados, False, motivo
-    return [*encontrados, *semanticos], True, None
+def _problemas(texto_nota: str) -> list[Problema]:
+    return validar(parse(texto_nota)) if texto_nota.strip() else [NOTA_VAZIA]
 
 
-async def validar_nota_soap(
-    texto_nota: str,
-    *,
-    qwen_endpoint: str,
-    qwen_model: str,
-    timeout_segundos: float = 15.0,
-    usar_llm: bool = True,
-) -> RespostaValidacao:
-    """Valida uma nota SOAP e devolve os problemas encontrados."""
-    if not texto_nota.strip():
-        return RespostaValidacao(
-            total_erros=1,
-            total_avisos=0,
-            problemas=[NOTA_VAZIA],
-            checagem_semantica_feita=False,
-            motivo_semantica_pulada="nota vazia",
-            aviso=_aviso(False, "nota vazia"),
-        )
-
-    problemas, semantica_feita, motivo = await _problemas(
-        texto_nota,
-        qwen_endpoint=qwen_endpoint,
-        qwen_model=qwen_model,
-        timeout_segundos=timeout_segundos,
-        usar_llm=usar_llm,
-    )
+async def validar_nota_soap(texto_nota: str) -> RespostaValidacao:
+    """Confere o preenchimento de uma nota SOAP e devolve o que falta."""
+    problemas = _problemas(texto_nota)
     return RespostaValidacao(
         total_erros=sum(1 for p in problemas if p.severidade == "erro"),
         total_avisos=sum(1 for p in problemas if p.severidade == "aviso"),
         problemas=problemas,
-        checagem_semantica_feita=semantica_feita,
-        motivo_semantica_pulada=motivo,
-        aviso=_aviso(semantica_feita, motivo),
     )
 
 
-async def sugerir_correcoes(
-    texto_nota: str,
-    *,
-    qwen_endpoint: str,
-    qwen_model: str,
-    timeout_segundos: float = 15.0,
-    usar_llm: bool = True,
-) -> RespostaCorrecoes:
+async def sugerir_correcoes(texto_nota: str) -> RespostaCorrecoes:
     """Devolve a nota com anotações inline. Não reescreve o texto original."""
-    if not texto_nota.strip():
-        return RespostaCorrecoes(
-            nota_anotada=anotar(texto_nota, [NOTA_VAZIA]),
-            total_anotacoes=1,
-            checagem_semantica_feita=False,
-            motivo_semantica_pulada="nota vazia",
-            aviso=_aviso(False, "nota vazia"),
-        )
-
-    problemas, semantica_feita, motivo = await _problemas(
-        texto_nota,
-        qwen_endpoint=qwen_endpoint,
-        qwen_model=qwen_model,
-        timeout_segundos=timeout_segundos,
-        usar_llm=usar_llm,
-    )
-
+    problemas = _problemas(texto_nota)
     return RespostaCorrecoes(
-        nota_anotada=anotar(texto_nota, problemas),
-        total_anotacoes=len(problemas),
-        checagem_semantica_feita=semantica_feita,
-        motivo_semantica_pulada=motivo,
-        aviso=_aviso(semantica_feita, motivo),
+        nota_anotada=anotar(texto_nota, problemas), total_anotacoes=len(problemas)
     )
