@@ -9,20 +9,15 @@ Requer [uv](https://docs.astral.sh/uv/) e Python 3.12+.
 
 ```bash
 uv sync
-cp .env.example .env     # ajuste o endpoint do seu LLM local
+cp .env.example .env
 uv run pytest -q         # testes
 uv run ruff check .      # lint
 uv run ruff format .     # formatacao
 uv run mypy              # tipos
 ```
 
-Os testes rodam **offline**. O projeto nao chama nenhuma API externa: a unica rede e o
-LLM local, e as respostas dele sao mockadas com `respx`. As notas usadas nos testes
-(`tests/fixtures/`) sao 100% sinteticas, escritas para o teste. Nao e preciso rede nem
-LLM para testar.
-
-Os prompts do LLM ficam em `src/revisor_notas_mcp/prompts/` e entram no wheel. Se mexer
-neles, confira com `uv build` que continuam empacotados.
+Os testes rodam **offline**: o projeto nao faz chamada de rede. As notas usadas neles
+(`tests/fixtures/`) sao 100% sinteticas, escritas para o teste.
 
 ## Padrao de commit
 

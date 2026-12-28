@@ -46,26 +46,17 @@ mcp = MCPServer("revisor-notas-mcp", version="0.1.0", icons=ICONE)
 
 @mcp.tool(icons=ICONE)
 async def validar_nota_soap(texto_nota: str) -> RespostaValidacao:
-    """Valida uma nota clínica no formato #TELEMEDICINA# (F/S/O/A/P).
+    """Confere o preenchimento de uma nota clínica no formato #TELEMEDICINA# (F/S/O/A/P).
 
-    Checa campos obrigatórios, CID, numeração do plano e rodapé por regras
-    determinísticas, e usa o LLM local para conferir coerência entre queixa,
-    exame e conduta, além de sinais de alarme não investigados. A parte do LLM é
-    probabilística e vem marcada como tal; se ele estiver fora do ar, as regras
-    respondem sozinhas e motivo_semantica_pulada diz por que a semântica não rodou.
+    Confere campos obrigatórios, formato do CID, numeração do plano e rodapé por regras
+    fixas, sem IA. Não avalia o diagnóstico nem a conduta.
 
     O texto processado não sai da máquina nem é gravado em lugar nenhum.
 
     Args:
         texto_nota: a nota completa, como seria colada no prontuário.
     """
-    config = carregar_config()
-    return await _validar_nota_soap(
-        texto_nota,
-        qwen_endpoint=config.qwen_endpoint,
-        qwen_model=config.qwen_model,
-        timeout_segundos=config.timeout_checagem_semantica_segundos,
-    )
+    return await _validar_nota_soap(texto_nota)
 
 
 @mcp.tool(icons=ICONE)
@@ -81,13 +72,7 @@ async def sugerir_correcoes(texto_nota: str) -> RespostaCorrecoes:
     Args:
         texto_nota: a nota completa a ser anotada.
     """
-    config = carregar_config()
-    return await _sugerir_correcoes(
-        texto_nota,
-        qwen_endpoint=config.qwen_endpoint,
-        qwen_model=config.qwen_model,
-        timeout_segundos=config.timeout_checagem_semantica_segundos,
-    )
+    return await _sugerir_correcoes(texto_nota)
 
 
 def main() -> None:
@@ -101,7 +86,7 @@ def main() -> None:
         stream=sys.stderr,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    logger.info("revisor-notas-mcp subindo (LLM local em %s)", config.qwen_endpoint)
+    logger.info("revisor-notas-mcp subindo")
     mcp.run(transport="stdio")
 
 
